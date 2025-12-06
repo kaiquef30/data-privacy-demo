@@ -1,0 +1,13 @@
+masking:
+  - when:
+      resource:
+        dataset: "acme\\.analytics\\.customers"
+        column: "(email|phone)"
+      attributes:
+        purpose: "analytics"
+        consentGranted: "true"
+    then:
+      action: "REDACT"
+      config:
+        pattern: "(?<=.{2})."
+        replacement: "*"

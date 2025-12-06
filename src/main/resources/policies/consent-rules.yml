@@ -1,0 +1,17 @@
+version: 1
+consent:
+  - name: "GDPR lawful basis"
+    description: "require purpose + legal basis OR explicit consent=true"
+    when:
+      any:
+        - attributes:
+            consentGranted: "true"
+        - all:
+            - attributes:
+                purpose: "(analytics|support|fraud)"
+            - attributes:
+                legalBasis: "(consent|legitimate_interest|contract)"
+    decision: "ALLOW"
+
+  - name: "default deny"
+    decision: "DENY"

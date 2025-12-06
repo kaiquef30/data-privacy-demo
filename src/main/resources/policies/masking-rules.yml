@@ -1,0 +1,96 @@
+version: 1
+masking:
+  # ===== SUPORTE: acesso parcial (com consentimento) =====
+  - name: "Support: e-mail parcialmente visível"
+    when:
+      resource: { dataset: ".*customers.*", column: "^email$" }
+      attributes:
+        purpose: "(?i)^support$"
+        consentGranted: "(?i)^true$"
+        legalBasis: "(?i)^(legitimate_interest|contract|customer_request)$"
+    then:
+      action: "REDACT"
+      config:
+        pattern: "^(.{2})[^@]*(@.*)$"
+        replacement: "$1***$2"
+
+  - name: "Support: telefone (mostrar últimos 4)"
+    when:
+      resource: { dataset: ".*customers.*", column: "^phone$" }
+      attributes:
+        purpose: "(?i)^support$"
+        consentGranted: "(?i)^true$"
+        legalBasis: "(?i)^(legitimate_interest|contract|customer_request)$"
+    then:
+      action: "REDACT"
+      config:
+        pattern: "\\d(?=(?:\\D*\\d){4})"
+        replacement: "*"
+
+  - name: "Support: CPF (preservar 2 últimos dígitos)"
+    when:
+      resource: { dataset: ".*customers.*", column: "^cpf$" }
+      attributes:
+        purpose: "(?i)^support$"
+        consentGranted: "(?i)^true$"
+        legalBasis: "(?i)^(legitimate_interest|contract|customer_request)$"
+    then:
+      action: "REDACT"
+      config:
+        pattern: "\\d(?=(?:\\D*\\d){2})"
+        replacement: "*"
+
+  # ===== ANALYTICS: hash do e-mail com consentimento =====
+  - name: "Hash emails for analytics purpose (consented)"
+    when:
+      resource: { dataset: ".*customers.*", column: "^email$" }
+      attributes:
+        purpose: "(?i)^analytics$"
+        consentGranted: "(?i)^true$"
+    then:
+      action: "HASH"
+      config:
+        algorithm: "HmacSHA256"
+
+  # ===== GENÉRICAS com consentimento (proteção forte por padrão) =====
+  - name: "Redact phone (consented, genérico)"
+    when:
+      resource: { dataset: ".*customers.*", column: "^phone$" }
+      attributes:
+        consentGranted: "(?i)^true$"
+    then:
+      action: "REDACT"
+      config:
+        pattern: "\\d(?=(?:\\D*\\d){4})"
+        replacement: "*"
+
+  - name: "Redact CPF (consented, genérico)"
+    when:
+      resource: { dataset: ".*customers.*", column: "^cpf$" }
+      attributes:
+        consentGranted: "(?i)^true$"
+    then:
+      action: "REDACT"
+      config:
+        pattern: "\\d(?=(?:\\D*\\d){2})"
+        replacement: "*"
+
+  # ===== SEM CONSENTIMENTO: bloqueio forte =====
+  - name: "Nullify PII if no consent"
+    when:
+      resource: { dataset: ".*customers.*", column: "^(email|phone|cpf)$" }
+      attributes:
+        consentGranted: "(?i)^false$"
+    then:
+      action: "NULLIFY"
+
+  # ===== FALLBACK (por último) =====
+  - name: "PII default masking (fallback)"
+    when:
+      resource: { dataset: ".*customers.*", column: "^(email|phone|cpf)$" }
+      attributes:
+        purpose: ".*"
+    then:
+      action: "REDACT"
+      config:
+        replacement: "****"

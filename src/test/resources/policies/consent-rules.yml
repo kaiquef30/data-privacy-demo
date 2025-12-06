@@ -1,0 +1,7 @@
+consent:
+  - when:
+      attributes:
+        consentGranted: "true"
+    decision: "ALLOW"
+  - when: {}
+    decision: "DENY"

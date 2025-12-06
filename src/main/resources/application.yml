@@ -1,0 +1,83 @@
+spring:
+  security:
+    user:
+      name: ${SPRING_SECURITY_USER_NAME:user}
+      password: ${SPRING_SECURITY_USER_PASSWORD:password}
+  application:
+    name: data-privacy-lineage
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/dpl}
+    username: ${SPRING_DATASOURCE_USERNAME:dpl}
+    password: ${SPRING_DATASOURCE_PASSWORD:dpl}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.format_sql: true
+      hibernate.jdbc.lob.non_contextual_creation: true
+  batch:
+    jdbc:
+      initialize-schema: never
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    deserialization:
+      adjust-dates-to-context-time-zone: false
+
+
+flyway:
+  enabled: true
+  locations: classpath:db/migration
+
+server:
+  port: 8080
+
+logging:
+  level:
+    root: INFO
+    com.acme.dpl: DEBUG
+
+catalog:
+  organization: "acme"
+  defaultNamespace: "acme.analytics"
+
+policy:
+  reloadOnChange: true
+
+masking:
+  tokenization:
+    secret: ${MASKING_TOKENIZATION_SECRET:change-me-super-secret}
+    salt: ${MASKING_TOKENIZATION_SALT:change-me-salt}
+
+lineage:
+  marquez:
+    enabled: true
+    baseUrl: "http://localhost:5000"
+    namespace: "acme.analytics"
+    jobName: "data-privacy-lineage"
+    producer: "urn:acme:dpl"
+    datasetNamespace: "acme.analytics"
+
+connectors:
+  jdbc:
+    url: ${CONNECTORS_JDBC_URL:jdbc:postgresql://localhost:5433/dpl}
+    username: ${CONNECTORS_JDBC_USERNAME:dpl}
+    password: ${CONNECTORS_JDBC_PASSWORD:dpl}
+    schemas: ["public"]
+  s3:
+    enabled: ${DISCOVERY_S3_ENABLED:false}
+    bucket: ${DISCOVERY_S3_BUCKET:my-sensitive-bucket}
+    prefix: ${DISCOVERY_S3_PREFIX:raw/}
+    region: ${DISCOVERY_S3_REGION:us-east-1}
+  elastic:
+    enabled: ${DISCOVERY_ELASTIC_ENABLED:true}
+    host: ${DISCOVERY_ELASTIC_HOST:http://localhost:9200}
+    indexPatterns: ["${DISCOVERY_ELASTIC_INDEX_PATTERN:customers-*}"]
+
+  logging:
+    level:
+      org.springframework.batch.core.step: DEBUG
+      org.springframework.transaction: TRACE
+      org.hibernate.SQL: DEBUG
+      org.hibernate.type.descriptor.sql.BasicBinder: TRACE

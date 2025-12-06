@@ -1,0 +1,77 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: dpl
+          POSTGRES_USER: dpl
+          POSTGRES_PASSWORD: dpl
+        ports:
+          - "5433:5432"
+        options: >-
+          --health-cmd="pg_isready -U dpl -d dpl"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+      elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:8.14.3
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: "false"
+          ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+        ports:
+          - "9200:9200"
+
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5433/dpl
+      SPRING_DATASOURCE_USERNAME: dpl
+      SPRING_DATASOURCE_PASSWORD: dpl
+
+      DISCOVERY_ELASTIC_ENABLED: "true"
+      DISCOVERY_ELASTIC_HOST: http://localhost:9200
+
+      CONNECTORS_JDBC_URL: jdbc:postgresql://localhost:5433/dpl
+      CONNECTORS_JDBC_USERNAME: dpl
+      CONNECTORS_JDBC_PASSWORD: dpl
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Cache Maven repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+      - name: Wait for Postgres and Elasticsearch
+        shell: bash
+        run: |
+          for i in {1..30}; do
+            (echo > /dev/tcp/localhost/5433) >/dev/null 2>&1 \
+              && (echo > /dev/tcp/localhost/9200) >/dev/null 2>&1 && break
+            echo "Waiting for postgres:5433 and elasticsearch:9200... ($i/30)"
+            sleep 2
+          done
+
+      - name: Build with Maven
+        run: ./mvnw -B -ntp verify
